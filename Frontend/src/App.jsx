@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import './index.css';
 import './App.css';
 
@@ -29,6 +29,7 @@ export default function App() {
   const [activeTrip, setActiveTrip] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [pendingTripData, setPendingTripData] = useState(null);
+  const [analysisComplete, setAnalysisComplete] = useState(false);
   const [plannerPrefillDest, setPlannerPrefillDest] = useState('');
   const [currency, setCurrency] = useState('INR');
   const [showSOSModal, setShowSOSModal] = useState(false);
@@ -58,19 +59,19 @@ export default function App() {
   }, []);
 
   // Save to LocalStorage whenever savedTrips or activeTrip changes
-  const saveTripsState = (trips, currentActive) => {
+  const saveTripsState = useCallback((trips, currentActive) => {
     setSavedTrips(trips);
     setActiveTrip(currentActive);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(trips));
     if (currentActive) {
       localStorage.setItem(ACTIVE_TRIP_KEY, JSON.stringify(currentActive));
     }
-  };
+  }, []);
 
-  const showToastNotification = (msg) => {
+  const showToastNotification = useCallback((msg) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
-  };
+  }, []);
 
   const handleStartPlanning = (prefillDest = '') => {
     setPlannerPrefillDest(prefillDest);
@@ -78,31 +79,31 @@ export default function App() {
   };
 
   const handleTriggerGenerate = async (formData) => {
+    setAnalysisComplete(false);
+    setPendingTripData(null);
     setIsAnalyzing(true);
     try {
       const result = await generateTrip(formData);
       setPendingTripData(result);
     } catch (err) {
       console.error('Trip generation error:', err);
+      setAnalysisComplete(false);
       setIsAnalyzing(false);
       alert('Unable to generate trip. Please try again.');
     }
   };
 
-  const handleAnalysisComplete = () => {
-    if (pendingTripData) {
-      const newSaved = [pendingTripData, ...savedTrips.filter(t => t.trip?.id !== pendingTripData.trip?.id)];
-      saveTripsState(newSaved, pendingTripData);
-      setPendingTripData(null);
-      setIsAnalyzing(false);
-      setActiveTab('dashboard');
-      showToastNotification('✨ 7 AI Agents built your journey successfully!');
-    } else {
-      setIsAnalyzing(false);
-      setActiveTab('dashboard');
-    }
-  };
-
+  const handleAnalysisComplete = () => setAnalysisComplete(true);
+  useEffect(() => {
+    if (!analysisComplete || !pendingTripData) return;
+    const newSaved = [pendingTripData, ...savedTrips.filter(t => t.trip?.id !== pendingTripData.trip?.id)];
+    saveTripsState(newSaved, pendingTripData);
+    setPendingTripData(null);
+    setAnalysisComplete(false);
+    setIsAnalyzing(false);
+    setActiveTab('dashboard');
+    showToastNotification('✨ 7 AI Agents built your journey successfully!');
+  }, [analysisComplete, pendingTripData, savedTrips, saveTripsState, showToastNotification]);
   const handleSelectActiveTrip = (tripObj) => {
     setActiveTrip(tripObj);
     localStorage.setItem(ACTIVE_TRIP_KEY, JSON.stringify(tripObj));
