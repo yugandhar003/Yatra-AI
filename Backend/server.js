@@ -953,7 +953,7 @@ app.post("/api/trip/generate", (req, res) => {
       sustainability = { walking: true, publicTransport: true, ecoHotels: false, localRestaurants: true }
     } = req.body;
 
-    if (!destInput) {
+    if (typeof destInput !== "string" || !destInput.trim()) {
       return res.status(400).json({
         success: false,
         message: "Destination is required."
