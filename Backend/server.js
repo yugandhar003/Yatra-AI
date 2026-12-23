@@ -1123,7 +1123,7 @@ app.post("/api/trip/generate", (req, res) => {
 app.post("/api/trip/replan", (req, res) => {
   try {
     const { trip, scenario, currentDay = 1 } = req.body;
-    if (!trip || !trip.destination) {
+    if (!trip || typeof trip.destination !== "string" || !trip.destination.trim()) {
       return res.status(400).json({ success: false, message: "Valid trip payload is required." });
     }
 
@@ -1134,7 +1134,7 @@ app.post("/api/trip/replan", (req, res) => {
     // Generate modified activities based on scenario
     let updatedItinerary = generateSmartItinerary(
       destination,
-      trip.days || 2,
+      normalizeDays(trip.days),
       trip.preferences || ["Heritage"],
       trip.food || "Vegetarian",
       trip.accommodation || "Comfort"
