@@ -1155,11 +1155,34 @@ app.post("/api/trip/replan", (req, res) => {
         });
       }
     } else if (scenario === "traffic_congestion") {
-      triggerMessage = "🚗 Major Traffic Congestion on arterial highways.";
-      actionTaken = "Re-routed sequence to use rapid metro lines and pedestrian heritage walkways, saving 45 minutes.";
+      triggerMessage = "Traffic congestion scenario selected.";
+      const day = updatedItinerary[currentDay - 1];
+       let shifted = 0;
+       if (day) day.activities.forEach((act, index) => {
+          const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(act.time);
+          if (!match) return;
+          const start = (Number(match[1]) % 12 + (match[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(match[2]);
+          const delayed = start + 15 * (index + 1);
+          if (delayed >= 24 * 60) return;
+          const hour = Math.floor(delayed / 60);
+          act.time = `${String(hour % 12 || 12).padStart(2, "0")}:${String(delayed % 60).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
+          shifted++;
+       });
+       actionTaken = shifted ? "Added a 15-minute traffic buffer per stop." : "No schedule could be adjusted for traffic.";
     } else if (scenario === "budget_crunch") {
       triggerMessage = "💰 Budget Optimization Requested.";
-      actionTaken = "Adjusted paid monument entries to free scenic viewpoints and suggested top-rated street food stalls.";
+      const day = updatedItinerary[currentDay - 1];
+       const usedPlaces = new Set(day ? day.activities.filter(act => !act.isFood).map(act => act.place) : []);
+       const alternatives = destination.places.filter(place => Number.isFinite(place.entryFee) && !usedPlaces.has(place.name)).sort((a, b) => a.entryFee - b.entryFee);
+       let swapped = 0;
+       if (day) [...day.activities].filter(act => !act.isFood && Number.isFinite(act.entryFee)).sort((a, b) => b.entryFee - a.entryFee).forEach(act => {
+          const choice = alternatives.find(place => !usedPlaces.has(place.name) && place.entryFee < act.entryFee && parseFloat(place.duration) <= parseFloat(act.duration));
+          if (!choice) return;
+          Object.assign(act, { place: choice.name, type: choice.type, duration: choice.duration, entryFee: choice.entryFee, description: choice.desc || "Lower-cost attraction." });
+          usedPlaces.add(choice.name);
+          swapped++;
+       });
+       actionTaken = swapped ? `Replaced ${swapped} paid attraction(s) with lower-cost alternatives.` : "No cheaper attraction alternatives were available for this day.";
     } else {
       triggerMessage = "🔄 Schedule Adjustment & Live Re-routing.";
       actionTaken = "Optimized daily timetable to maximize leisure time.";
